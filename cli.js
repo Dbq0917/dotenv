@@ -22,12 +22,12 @@ function printHelp (output = console.log) {
     '  -q, --quiet suppress the injected env message',
     '  --debug     enable debug logging',
     '  --override  override existing environment variables',
-    '  --fast      use the faster character-scanner parser',
+    '  --fast      use the faster character-scanner parser (default)',
     '',
     'Environment variables (DOTENV_CONFIG_* names remain as fallbacks):',
     '  DOTENV_PATH, DOTENV_ENCODING, DOTENV_QUIET,',
     '  DOTENV_DEBUG, DOTENV_OVERRIDE,',
-    '  DOTENV_FAST'
+    '  DOTENV_FAST, DOTENV_EXPAND, DOTENV_DUPLICATES'
   ].join('\n'))
 }
 
@@ -121,7 +121,9 @@ function resolveRunOptions (parsed) {
     quiet: envOptions.quiet,
     debug: envOptions.debug === true,
     override: envOptions.override === true,
-    fast: envOptions.fast === true,
+    fast: envOptions.fast === undefined ? true : envOptions.fast,
+    expand: envOptions.expand === undefined ? true : envOptions.expand,
+    duplicates: envOptions.duplicates === undefined ? 'first' : envOptions.duplicates,
     paths: ['.env'],
     defaultPath: true
   }
@@ -155,7 +157,11 @@ function loadEnvFiles (options) {
   for (const filepath of options.paths) {
     const resolvedPath = path.resolve(process.cwd(), resolveHome(filepath))
     try {
-      const parsed = dotenv.parse(fs.readFileSync(resolvedPath, { encoding: options.encoding }), { fast: options.fast })
+      const parsed = dotenv.parse(fs.readFileSync(resolvedPath, { encoding: options.encoding }), {
+        fast: options.fast,
+        duplicates: options.duplicates,
+        expand: false
+      })
       dotenv.populate(parsedAll, parsed, populateOptions)
       loadedPaths.push(filepath)
     } catch (e) {
@@ -168,6 +174,7 @@ function loadEnvFiles (options) {
     }
   }
 
+  if (options.expand !== false) dotenv.expand(parsedAll, process.env)
   const injected = dotenv.populate(process.env, parsedAll, populateOptions)
   return { injected, loadedPaths }
 }

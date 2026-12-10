@@ -3,7 +3,7 @@ const path = require('path')
 const t = require('tap')
 const { optionsFromEnv } = require('../lib/config-options')
 
-const names = ['ENCODING', 'PATH', 'QUIET', 'DEBUG', 'OVERRIDE', 'FAST']
+const names = ['ENCODING', 'PATH', 'QUIET', 'DEBUG', 'OVERRIDE', 'FAST', 'EXPAND', 'DUPLICATES']
 const cleanEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => {
   return !names.some(name => key === `DOTENV_${name}` || key === `DOTENV_CONFIG_${name}`)
 }))
@@ -22,7 +22,7 @@ for (const name of names) {
     delete process.env[current]
     delete process.env[legacy]
     const key = name.toLowerCase()
-    const isString = name === 'PATH' || name === 'ENCODING'
+    const isString = name === 'PATH' || name === 'ENCODING' || name === 'DUPLICATES'
     ct.equal(optionsFromEnv()[key], undefined)
     process.env[legacy] = isString ? 'legacy' : 'true'
     ct.equal(optionsFromEnv()[key], isString ? 'legacy' : true)

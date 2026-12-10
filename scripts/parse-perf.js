@@ -61,7 +61,7 @@ if (typeof parseEnv !== 'function') {
 
 for (const [format, src] of [['Buffer', Buffer.from(sample)], ['string', sample]]) {
   const parsers = [
-    { name: 'classic', parse: () => dotenv.parse(src), runs: [] },
+    { name: 'classic', parse: () => dotenv.parse(src, { fast: false }), runs: [] },
     { name: 'fast', parse: () => dotenv.parse(src, fastOptions), runs: [] }
   ]
   if (typeof parseEnv === 'function') {

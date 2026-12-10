@@ -4,7 +4,7 @@ const t = require('tap')
 const dotenv = require('../lib/main')
 
 function assertSameParse (ct, src, label) {
-  const classic = dotenv.parse(src)
+  const classic = dotenv.parse(src, { fast: false })
   const fast = dotenv.parse(src, { fast: true })
   ct.same(fast, classic, label || 'fast parse matches classic parse')
 }
@@ -149,11 +149,11 @@ const parityRegressions = [
 
 for (const { name, src, expected } of parityRegressions) {
   t.test(`issue #1043: ${name}`, ct => {
-    ct.same(dotenv.parse(src), expected, 'classic parser returns the expected value')
+    ct.same(dotenv.parse(src, { fast: false }), expected, 'classic parser returns the expected value')
     ct.same(dotenv.parse(src, { fast: true }), expected, 'fast parser returns the same expected value')
     const surrounded = Buffer.from(`BEFORE=one\n${src}\nAFTER=two\n`)
     const expectedSurrounded = { BEFORE: 'one', ...expected, AFTER: 'two' }
-    ct.same(dotenv.parse(surrounded), expectedSurrounded, 'classic parser preserves surrounding keys in a buffer')
+    ct.same(dotenv.parse(surrounded, { fast: false }), expectedSurrounded, 'classic parser preserves surrounding keys in a buffer')
     ct.same(dotenv.parse(surrounded, { fast: true }), expectedSurrounded, 'fast parser preserves surrounding keys in a buffer')
     ct.end()
   })
@@ -171,7 +171,7 @@ t.test('fast parse handles whitespace without consuming the next assignment', ct
     { src: 'KEY=\n"unterminated\nNEXT=ok', expected: { KEY: '', NEXT: 'ok' } }
   ]
   for (const { src, expected } of cases) {
-    ct.same(dotenv.parse(src), expected, `classic: ${JSON.stringify(src)}`)
+    ct.same(dotenv.parse(src, { fast: false }), expected, `classic: ${JSON.stringify(src)}`)
     ct.same(dotenv.parse(src, { fast: true }), expected, `fast: ${JSON.stringify(src)}`)
   }
   ct.end()
@@ -189,7 +189,7 @@ t.test('fast parse matches classic for colon newlines and export keys', ct => {
     { src: 'export \n\nexport KEY=value\nNEXT=ok', expected: { KEY: 'value', NEXT: 'ok' } }
   ]
   for (const { src, expected } of cases) {
-    ct.same(dotenv.parse(src), expected, `classic: ${JSON.stringify(src)}`)
+    ct.same(dotenv.parse(src, { fast: false }), expected, `classic: ${JSON.stringify(src)}`)
     ct.same(dotenv.parse(src, { fast: true }), expected, `fast: ${JSON.stringify(src)}`)
   }
   ct.end()
@@ -207,7 +207,7 @@ t.test('fast parse respects Unicode line separators around quotes and comments',
     ]
     for (const { src, expected } of cases) {
       const label = JSON.stringify(src).split(separator).join(`\\u${separator.charCodeAt(0).toString(16)}`)
-      ct.same(dotenv.parse(src), expected, `classic: ${label}`)
+      ct.same(dotenv.parse(src, { fast: false }), expected, `classic: ${label}`)
       ct.same(dotenv.parse(src, { fast: true }), expected, `fast: ${label}`)
     }
   }
@@ -225,7 +225,7 @@ t.test('fast parse handles backslashes before quotes on a later line', ct => {
           { src: `A=\n${quote}a${slashes}${quote}b${quote}${suffix}`, expected: { A: `a${slashes}${quote}b`, ...following } }
         ]
         for (const { src, expected } of cases) {
-          ct.same(dotenv.parse(src), expected, `classic: ${JSON.stringify(src)}`)
+          ct.same(dotenv.parse(src, { fast: false }), expected, `classic: ${JSON.stringify(src)}`)
           ct.same(dotenv.parse(src, { fast: true }), expected, `fast: ${JSON.stringify(src)}`)
         }
       }
@@ -290,7 +290,7 @@ t.test('fast parse matches classic unquoting at Unicode line boundaries', ct => 
           const input = `BEFORE=one\nA=${value}\nAFTER=two\n`
           const src = buffer ? Buffer.from(input) : input
           const result = { BEFORE: 'one', A: expected, AFTER: 'two' }
-          ct.same(dotenv.parse(src), result, 'classic preserves its established unquoting rules')
+          ct.same(dotenv.parse(src, { fast: false }), result, 'classic preserves its established unquoting rules')
           ct.same(dotenv.parse(src, { fast: true }), result, 'fast matches classic at Unicode boundaries')
         }
       }

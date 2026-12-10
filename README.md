@@ -77,7 +77,7 @@ Import with [ES6](#how-do-i-use-dotenv-with-import):
 import 'dotenv/config'
 ```
 
-`DOTENV_ENCODING`, `DOTENV_PATH`, `DOTENV_QUIET`, `DOTENV_DEBUG`, `DOTENV_OVERRIDE`, and `DOTENV_FAST` provide defaults for `config()` and `dotenv run`. Options/flags passed directly take precedence, followed by `DOTENV_*`, then the legacy `DOTENV_CONFIG_*` names. Empty values and false values do not fall back.
+`DOTENV_ENCODING`, `DOTENV_PATH`, `DOTENV_QUIET`, `DOTENV_DEBUG`, `DOTENV_OVERRIDE`, `DOTENV_FAST`, `DOTENV_EXPAND`, and `DOTENV_DUPLICATES` provide defaults for `config()` and `dotenv run`. Options/flags passed directly take precedence, followed by `DOTENV_*`, then the legacy `DOTENV_CONFIG_*` names. Empty values and false values do not fall back.
 
 </details>
 <details><summary>bun</summary><br>
@@ -137,6 +137,11 @@ Alternatively, you can double quote strings and use the `\n` character:
 PRIVATE_KEY="-----BEGIN RSA PRIVATE KEY-----\nKh9NV...\n-----END RSA PRIVATE KEY-----\n"
 ```
 
+PEM values (`-----BEGIN ...`) and keys containing `PRIVATE_KEY` keep the
+escaped `\n` sequence literally so single-line secrets stay byte-for-byte
+stable when they are injected into a bundle. Other double-quoted values still
+expand `\n` and `\r`.
+
 </details>
 <details><summary>Comments</summary><br>
 
@@ -148,7 +153,9 @@ SECRET_KEY=YOURSECRETKEYGOESHERE # comment
 SECRET_HASH="something-with-a-#-hash"
 ```
 
-Comments begin where a `#` exists, so if your value contains a `#` please wrap it in quotes. This is a breaking change from `>= v15.0.0` and on.
+For unquoted values, comments begin at a `#` unless the value is a URL and the
+`#` is inside the URL token. This keeps callback URLs such as
+`https://example.com/#/pay` intact. Quote other values that contain a `#`.
 
 </details>
 <details><summary>Parsing</summary><br>
@@ -197,24 +204,26 @@ The legacy `DOTENV_CONFIG_*` environment variables formerly used by preload stil
 $ DOTENV_PATH=./.env.local DOTENV_QUIET=true dotenv run -- node index.js
 ```
 
-Use `--fast` (or `config({ fast: true })`) for the faster character-scanner parser (~2x). Default remains the classic regex parser.
+The faster character-scanner parser is the default. Set `fast: false` or
+`DOTENV_FAST=false` to use the classic regex parser.
 
 ```bash
-$ dotenv run --fast -- node index.js
+$ DOTENV_FAST=false dotenv run -- node index.js
 ```
 
 ```js
-require('dotenv').config({ fast: true })
+require('dotenv').config({ fast: false })
 ```
 
-Supported: `DOTENV_PATH`, `DOTENV_ENCODING`, `DOTENV_QUIET`, `DOTENV_DEBUG`, `DOTENV_OVERRIDE`, `DOTENV_FAST`, with matching `DOTENV_CONFIG_*` fallbacks.
+Supported: `DOTENV_PATH`, `DOTENV_ENCODING`, `DOTENV_QUIET`, `DOTENV_DEBUG`, `DOTENV_OVERRIDE`, `DOTENV_FAST`, `DOTENV_EXPAND`, `DOTENV_DUPLICATES`, with matching `DOTENV_CONFIG_*` fallbacks.
 
 </details>
 <details><summary>Variable Expansion</summary><br>
 
-Use [dotenvx](https://github.com/dotenvx/dotenvx) for variable expansion.
-
-Reference and expand variables already on your machine for use in your .env file.
+`config()`, the CLI, and `parse()` expand `${NAME}` references from the loaded
+files and the process environment. Forward references and nested references are
+resolved; unresolved names stay literal. Disable this with `expand: false` or
+`DOTENV_EXPAND=false`.
 
 ```ini
 # .env
@@ -223,13 +232,17 @@ DATABASE_URL="postgres://${USERNAME}@localhost/my_database"
 ```
 ```js
 // index.js
+require('dotenv').config()
 console.log('DATABASE_URL', process.env.DATABASE_URL)
 ```
 ```sh
-$ dotenvx run --debug -- node index.js
-⟐ injected env (2) from .env · dotenvx@1.59.1
+$ node index.js
+◇ injected env (2) from .env
 DATABASE_URL postgres://username@localhost/my_database
 ```
+
+Use [dotenvx](https://github.com/dotenvx/dotenvx) for command substitution and
+encrypted files.
 
 </details>
 <details><summary>Command Substitution</summary><br>
@@ -377,7 +390,9 @@ Unless you encrypt it with [dotenvx](https://github.com/dotenvx/dotenvx). Then w
 </details>
 <details><summary>What about variable expansion?</summary><br/>
 
-Use [dotenvx](https://github.com/dotenvx/dotenvx).
+`config()`, the CLI, and `parse()` expand `${NAME}` references from the loaded
+files and process environment. Use [dotenvx](https://github.com/dotenvx/dotenvx)
+for command substitution.
 
 </details>
 <details><summary>Should I have multiple `.env` files?</summary><br/>
@@ -429,11 +444,14 @@ The parsing engine currently supports the following rules:
 - empty lines are skipped
 - lines beginning with `#` are treated as comments
 - `#` marks the beginning of a comment (unless when the value is wrapped in quotes)
+- unquoted URL fragments such as `https://example.com/#/pay` are preserved
 - empty values become empty strings (`EMPTY=` becomes `{EMPTY: ''}`)
 - inner quotes are maintained (think JSON) (`JSON={"foo": "bar"}` becomes `{JSON:"{\"foo\": \"bar\"}"`)
 - whitespace is removed from both ends of unquoted values (see more on [`trim`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String/Trim)) (`FOO=  some value  ` becomes `{FOO: 'some value'}`)
 - single and double quoted values are escaped (`SINGLE_QUOTE='quoted'` becomes `{SINGLE_QUOTE: "quoted"}`)
 - single and double quoted values maintain whitespace from both ends (`FOO="  some value  "` becomes `{FOO: '  some value  '}`)
+- `${NAME}` references expand from the loaded values or the process environment
+- duplicate keys keep their first value when loaded with `config()`/CLI; `parse()` keeps the last by default
 - double quoted values expand new lines (`MULTILINE="new\nline"` becomes
 
 ```
@@ -691,15 +709,39 @@ require('dotenv').config({ override: true })
 
 ##### fast
 
-Default: `false`
+Default: `true`
 
-Use the faster character-scanner parser (~2x). Default remains the classic regex parser.
+Use the faster character-scanner parser. Set `fast: false` (or
+`DOTENV_FAST=false`) to use the classic regex parser.
 
 ```js
-require('dotenv').config({ fast: true })
+require('dotenv').config({ fast: false })
 ```
 
 [Watch the video](https://github.com/user-attachments/assets/8f69bf7a-e7f1-49b9-8650-c0dcb37809e6)
+
+##### expand
+
+Default: `true`
+
+Expand `${NAME}` references across the loaded files. Set to `false` when values
+must be injected exactly as written.
+
+```js
+require('dotenv').config({ expand: false })
+```
+
+##### duplicates
+
+Default: `first` for `config()` and the CLI, `last` for `parse()`
+
+Choose which assignment wins when a key appears more than once. The injection
+path uses `first` so a later accidental duplicate cannot flip an earlier
+production switch.
+
+```js
+require('dotenv').config({ duplicates: 'last' })
+```
 
 ##### processEnv
 
@@ -729,6 +771,26 @@ console.log(typeof config, config) // object { BASIC : 'basic' }
 ```
 
 #### Options
+
+##### expand
+
+Default: `true`
+
+Expand `${NAME}` references after parsing.
+
+```js
+dotenv.parse(src, { expand: false })
+```
+
+##### duplicates
+
+Default: `last`
+
+Keep the first or last assignment when a key appears more than once.
+
+```js
+dotenv.parse(src, { duplicates: 'first' })
+```
 
 ##### debug
 
@@ -815,7 +877,7 @@ Put dotenv options before the command. The `--` separator is optional; all argum
 | `-q, --quiet` | Suppress the injected environment variables message. |
 | `--debug` | Enable debug logging. |
 | `--override` | Overwrite existing environment variables. When loading multiple files, the last value wins. |
-| `--fast` | Use the faster character-scanner parser.<br>[Watch the video](https://github.com/user-attachments/assets/8f69bf7a-e7f1-49b9-8650-c0dcb37809e6) |
+| `--fast` | Use the faster character-scanner parser (default). Set `DOTENV_FAST=false` for the classic parser.<br>[Watch the video](https://github.com/user-attachments/assets/8f69bf7a-e7f1-49b9-8650-c0dcb37809e6) |
 | `-h, --help` | Show help. Also available as `dotenv --help`. |
 
 Without `--override`, existing environment variables take precedence and the first value found across files wins. With `--override`, values from the files replace existing variables, and later files override earlier ones.
@@ -833,7 +895,9 @@ Use these environment variables to set defaults. CLI flags take precedence over 
 | `DOTENV_QUIET` | `false` | Suppress the injected environment variables message. |
 | `DOTENV_DEBUG` | `false` | Enable debug logging. |
 | `DOTENV_OVERRIDE` | `false` | Overwrite existing environment variables. |
-| `DOTENV_FAST` | `false` | Use the faster parser. |
+| `DOTENV_FAST` | `true` | Use the faster parser. |
+| `DOTENV_EXPAND` | `true` | Expand `${NAME}` references. |
+| `DOTENV_DUPLICATES` | `first` | Keep the first or last duplicate key. |
 
 The legacy `DOTENV_CONFIG_*` names remain fallbacks when the corresponding `DOTENV_*` variable is unset. For boolean settings, `false`, `0`, `no`, `off`, and an empty value disable the setting.
 

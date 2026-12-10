@@ -12,13 +12,37 @@ export interface DotenvPopulateOutput {
 
 export interface DotenvParseOptions {
   /**
-   * Default: `false`
+   * Default: `true`
    *
-   * Use the faster character-scanner parser (from PR #1010).
+   * Use the faster character-scanner parser (from PR #1010). Set to `false`
+   * to use the classic regex parser.
    *
-   * example: `require('dotenv').parse(src, { fast: true })`
+   * example: `require('dotenv').parse(src, { fast: false })`
    */
   fast?: boolean;
+
+  /**
+   * Default: `true`
+   *
+   * Expand `${NAME}` references from the parsed file and process environment.
+   *
+   * example: `require('dotenv').parse(src, { expand: false })`
+   */
+  expand?: boolean;
+
+  /**
+   * Default: `last`
+   *
+   * Choose which assignment wins when the same key appears more than once.
+   *
+   * example: `require('dotenv').parse(src, { duplicates: 'first' })`
+   */
+  duplicates?: 'first' | 'last';
+
+  /**
+   * Environment used to resolve `${NAME}` references. Defaults to `process.env`.
+   */
+  processEnv?: DotenvPopulateInput;
 }
 
 /**
@@ -84,13 +108,32 @@ export interface DotenvConfigOptions {
   override?: boolean;
 
   /**
-   * Default: `false`
+   * Default: `true`
    *
    * Use the faster character-scanner parser.
    *
-   * example: `require('dotenv').config({ fast: true })`
+   * example: `require('dotenv').config({ fast: false })`
    */
   fast?: boolean;
+
+  /**
+   * Default: `true`
+   *
+   * Expand `${NAME}` references across the loaded files.
+   *
+   * example: `require('dotenv').config({ expand: false })`
+   */
+  expand?: boolean;
+
+  /**
+   * Default: `first`
+   *
+   * All files are merged in order, so the first assignment wins unless this is
+   * set to `last`.
+   *
+   * example: `require('dotenv').config({ duplicates: 'last' })`
+   */
+  duplicates?: 'first' | 'last';
 
   /**
    * Default: `process.env`
@@ -176,3 +219,15 @@ export function populate(
   parsed: DotenvPopulateInput,
   options?: DotenvPopulateOptions
 ): DotenvPopulateOutput;
+
+/**
+ * Expands `${NAME}` references in an already parsed environment object.
+ *
+ * @param parsed - parsed environment values
+ * @param processEnv - fallback environment used for unresolved names
+ * @returns the same parsed object with expanded values
+ */
+export function expand(
+  parsed: DotenvPopulateInput,
+  processEnv?: DotenvPopulateInput
+): DotenvPopulateInput;

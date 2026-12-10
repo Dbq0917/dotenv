@@ -6,3 +6,4 @@ module.exports.config = dotenv.config
 module.exports.configDotenv = dotenv.configDotenv
 module.exports.parse = dotenv.parse
 module.exports.populate = dotenv.populate
+module.exports.expand = dotenv.expand
